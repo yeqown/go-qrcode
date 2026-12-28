@@ -256,6 +256,16 @@ func Test_NewWith_Kanji_AutoMode(t *testing.T) {
 			expected: EncModeByte,
 		},
 		{
+			name:     "Alphanumeric prefix followed by Kanji",
+			text:     "A17東京",
+			expected: EncModeByte,
+		},
+		{
+			name:     "Numeric prefix followed by Kanji",
+			text:     "12東京",
+			expected: EncModeByte,
+		},
+		{
 			name:     "Pure Kanji text - auto detect",
 			text:     "金木水火土日月星",
 			expected: EncModeKanji,

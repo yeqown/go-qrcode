@@ -59,13 +59,18 @@ func analyzeEncodeModeFromRaw(raw string) (encMode, error) {
 
 	// Loop to check each character in raw data,
 	// from low mode to higher while current mode could bear the input data.
-	for _, r := range raw {
+	for i, r := range raw {
 	reAnalyze:
 		// issue#28 @borislavone reports this bug.
 		// FIXED(@yeqown): next encMode analyzeVersionAuto func did not check the previous byte,
 		// add goto statement to reanalyze previous byte which can't be analyzed in last encMode.
 		if pass := analyzeFn(r); pass {
 			continue
+		}
+
+		// Kanji mode cannot encode the alphanumeric prefix we already accepted.
+		if mode == EncModeAlphanumeric && i > 0 {
+			return EncModeByte, nil
 		}
 
 		if nomore := next(); nomore {

@@ -189,16 +189,5 @@ func parseFromHex(s string) color.RGBA {
 }
 
 func parseFromColor(c color.Color) color.RGBA {
-	rgba, ok := c.(color.RGBA)
-	if ok {
-		return rgba
-	}
-
-	r, g, b, a := c.RGBA()
-	return color.RGBA{
-		R: uint8(r),
-		G: uint8(g),
-		B: uint8(b),
-		A: uint8(a),
-	}
+	return color.RGBAModel.Convert(c).(color.RGBA)
 }

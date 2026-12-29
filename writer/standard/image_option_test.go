@@ -121,11 +121,39 @@ func Test_parseFromColor(t *testing.T) {
 			want: color.RGBA{R: 17, G: 34, B: 51, A: 255},
 		},
 		{
-			name: "case 1",
+			name: "case 1: Gray16 uses high 8 bits",
 			args: args{
-				c: color.Gray16{Y: 17},
+				c: color.Gray16{Y: 0x1111},
 			},
 			want: color.RGBA{R: 17, G: 17, B: 17, A: 255},
+		},
+		{
+			name: "case 2: Gray16 50% gray",
+			args: args{
+				c: color.Gray16{Y: 0x8000},
+			},
+			want: color.RGBA{R: 128, G: 128, B: 128, A: 255},
+		},
+		{
+			name: "case 3: RGBA64",
+			args: args{
+				c: color.RGBA64{R: 0xff00, G: 0x8000, B: 0x0000, A: 0xffff},
+			},
+			want: color.RGBA{R: 255, G: 128, B: 0, A: 255},
+		},
+		{
+			name: "case 4: NRGBA premultiplied conversion",
+			args: args{
+				c: color.NRGBA{R: 200, G: 100, B: 50, A: 128},
+			},
+			want: color.RGBA{R: 100, G: 50, B: 25, A: 128},
+		},
+		{
+			name: "case 5: CMYK",
+			args: args{
+				c: color.CMYK{C: 100, M: 200, Y: 50, K: 100},
+			},
+			want: color.RGBA{R: 94, G: 33, B: 125, A: 255},
 		},
 	}
 	for _, tt := range tests {

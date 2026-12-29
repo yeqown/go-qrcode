@@ -13,12 +13,20 @@ type nopWriteCloser struct{ io.Writer }
 
 func (nopWriteCloser) Close() error { return nil }
 
-type neighbourShape struct{ got map[image.Point]uint16 }
+// neighbourShape records each block's neighbour bits and whether it is dark.
+type neighbourShape struct {
+	got  map[image.Point]uint16
+	dark map[image.Point]bool
+}
 
 func (s neighbourShape) Draw(ctx *DrawContext) {
 	x, y := ctx.UpperLeft()
 	w, h := ctx.Edge()
-	s.got[image.Pt(int(x)/w, int(y)/h)] = ctx.Neighbours()
+	p := image.Pt(int(x)/w, int(y)/h)
+	s.got[p] = ctx.Neighbours()
+	// Taken from the matrix, not from the bitmap the neighbour bits come from.
+	r, g, b, _ := ctx.Color().RGBA()
+	s.dark[p] = r == 0 && g == 0 && b == 0
 }
 
 func (s neighbourShape) DrawFinder(ctx *DrawContext) { s.Draw(ctx) }
@@ -34,7 +42,7 @@ func Test_LogoSafeZone_Neighbours(t *testing.T) {
 
 	size := qrc.Dimension()
 	logo := image.NewRGBA(image.Rect(0, 0, size*block/5, block*2))
-	shape := neighbourShape{got: map[image.Point]uint16{}}
+	shape := neighbourShape{got: map[image.Point]uint16{}, dark: map[image.Point]bool{}}
 	w := NewWithWriter(nopWriteCloser{io.Discard},
 		WithQRWidth(block), WithBorderWidth(0), WithCustomShape(shape),
 		WithLogoImage(logo), WithLogoSafeZone())
@@ -53,9 +61,9 @@ func Test_LogoSafeZone_Neighbours(t *testing.T) {
 			if n&flag != 0 && underLogo(q) {
 				t.Fatalf("block %v reports a set neighbour %v under the logo", p, q)
 			}
-			// A set neighbour outside the logo must still be reported.
-			if m, ok := shape.got[q]; ok && !underLogo(q) && m&NSelf != 0 && n&flag == 0 {
-				t.Fatalf("block %v misses its set neighbour %v", p, q)
+			// A dark neighbour outside the logo must still be reported.
+			if shape.dark[q] && !underLogo(q) && n&flag == 0 {
+				t.Fatalf("block %v misses its dark neighbour %v", p, q)
 			}
 		}
 	}

@@ -48,15 +48,15 @@ func TestScale(t *testing.T) {
 func TestGrayAndBinaryzationNonZeroOrigin(t *testing.T) {
 	// A sub-image (e.g. from cropping) has bounds that do not start at (0,0).
 	src := image.NewRGBA(image.Rect(10, 20, 12, 22))
-	src.Set(10, 20, color.White)
-	src.Set(11, 20, color.Black)
+	src.Set(10, 20, color.Gray{Y: 129})
+	src.Set(11, 20, color.Gray{Y: 128})
 	src.Set(10, 21, color.Black)
 	src.Set(11, 21, color.White)
 
 	gray := imgkit.Gray(src)
 	assert.Equal(t, src.Bounds(), gray.Bounds())
-	assert.Equal(t, uint8(255), gray.GrayAt(10, 20).Y)
-	assert.Equal(t, uint8(0), gray.GrayAt(11, 20).Y)
+	assert.Equal(t, uint8(129), gray.GrayAt(10, 20).Y)
+	assert.Equal(t, uint8(128), gray.GrayAt(11, 20).Y)
 	assert.Equal(t, uint8(0), gray.GrayAt(10, 21).Y)
 	assert.Equal(t, uint8(255), gray.GrayAt(11, 21).Y)
 

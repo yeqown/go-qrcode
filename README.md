@@ -29,11 +29,14 @@ go get -u github.com/yeqown/go-qrcode/v2
 
 ### Quick Start
 
-link to [CODE](./example/main.go)
+See the [simple example](./example/simple/main.go).
+
 ```go
 package main
 
 import (
+	"fmt"
+
 	"github.com/yeqown/go-qrcode/v2"
 	"github.com/yeqown/go-qrcode/writer/standard"
 )
@@ -45,7 +48,7 @@ func main() {
 		return
 	}
 	
-	w, err := standard.New("../assets/repo-qrcode.jpeg")
+	w, err := standard.New("./repo-qrcode.jpeg")
 	if err != nil {
 		fmt.Printf("standard.New failed: %v", err)
 		return

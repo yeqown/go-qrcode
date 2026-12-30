@@ -23,6 +23,24 @@ func Test_NewWith(t *testing.T) {
 	qrc.mat.print()
 }
 
+// Test_New_NamedTypes tests that named string and []byte types, which the
+// constructors accept, give the same result as the plain ones.
+func Test_New_NamedTypes(t *testing.T) {
+	type text string
+	type raw []byte
+
+	want, err := New("https://example.com")
+	require.NoError(t, err)
+
+	fromText, err := New(text("https://example.com"))
+	require.NoError(t, err)
+	assert.Equal(t, want.mat.Bitmap(), fromText.mat.Bitmap())
+
+	fromRaw, err := NewWith(raw("https://example.com"))
+	require.NoError(t, err)
+	assert.Equal(t, want.mat.Bitmap(), fromRaw.mat.Bitmap())
+}
+
 // Test_NewWithConfig_UnmatchedEncodeMode tests that explicit encoding mode
 // returns error when input contains characters that cannot be encoded.
 func Test_NewWithConfig_UnmatchedEncodeMode(t *testing.T) {

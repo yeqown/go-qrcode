@@ -19,11 +19,11 @@ func Binaryzation(src image.Image, threshold uint8) image.Image {
 
 	for i := 0; i < height; i++ {
 		for j := 0; j < width; j++ {
-			// var rgb int = int(gray[i][j][0]) + int(gray[i][j][1]) + int(gray[i][j][2])
-			if gray.At(j, i).(color.Gray).Y > threshold {
-				gray.Set(j, i, color.White)
+			x, y := bounds.Min.X+j, bounds.Min.Y+i
+			if gray.At(x, y).(color.Gray).Y > threshold {
+				gray.Set(x, y, color.White)
 			} else {
-				gray.Set(j, i, color.Black)
+				gray.Set(x, y, color.Black)
 			}
 		}
 	}
@@ -38,8 +38,9 @@ func Gray(src image.Image) *image.Gray {
 
 	for i := 0; i < height; i++ {
 		for j := 0; j < width; j++ {
-			c := color.GrayModel.Convert(src.At(j, i))
-			gray.SetGray(j, i, c.(color.Gray))
+			x, y := bounds.Min.X+j, bounds.Min.Y+i
+			c := color.GrayModel.Convert(src.At(x, y))
+			gray.SetGray(x, y, c.(color.Gray))
 		}
 	}
 

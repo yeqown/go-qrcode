@@ -112,6 +112,6 @@ func blendColors(c1, c2 color.RGBA, t float64) color.RGBA {
 		R: uint8(float64(c1.R)*(1-t) + float64(c2.R)*t),
 		G: uint8(float64(c1.G)*(1-t) + float64(c2.G)*t),
 		B: uint8(float64(c1.B)*(1-t) + float64(c2.B)*t),
-		A: 255,
+		A: uint8(float64(c1.A)*(1-t) + float64(c2.A)*t),
 	}
 }

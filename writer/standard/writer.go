@@ -131,7 +131,10 @@ func draw(mat qrcode.Matrix, opt *outputImageOptions) image.Image {
 
 	var (
 		halftoneImg image.Image
-		halftoneW   = float64(opt.qrBlockWidth()) / 3.0
+		// Edges of the 3x3 cells in a halftone block, in whole pixels so that the cells leave
+		// no gaps. The center cell gets the rest if the width is not a multiple of 3.
+		third         = opt.qrBlockWidth() / 3
+		halftoneEdges = [4]int{0, third, opt.qrBlockWidth() - third, opt.qrBlockWidth()}
 	)
 	if opt.halftoneImg != nil {
 		halftoneImg = imgkit.Binaryzation(
@@ -192,15 +195,12 @@ func draw(mat qrcode.Matrix, opt *outputImageOptions) image.Image {
 				return
 			}
 
-			ctx2 := &DrawContext{
-				Context: ctx.Context,
-				w:       int(halftoneW),
-				h:       int(halftoneW),
-			}
+			ctx2 := &DrawContext{Context: ctx.Context}
 			// only halftone image enabled and current block is Data.
 			for i := 0; i < 3; i++ {
 				for j := 0; j < 3; j++ {
-					ctx2.x, ctx2.y = ctx.x+float64(i)*halftoneW, ctx.y+float64(j)*halftoneW
+					ctx2.x, ctx2.y = ctx.x+float64(halftoneEdges[i]), ctx.y+float64(halftoneEdges[j])
+					ctx2.w, ctx2.h = halftoneEdges[i+1]-halftoneEdges[i], halftoneEdges[j+1]-halftoneEdges[j]
 					if i == 1 && j == 1 {
 						ctx2.color = ctx.color
 					} else {

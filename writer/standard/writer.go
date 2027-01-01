@@ -109,8 +109,8 @@ func drawTo(w io.Writer, mat qrcode.Matrix, option *outputImageOptions) (err err
 func draw(mat qrcode.Matrix, opt *outputImageOptions) image.Image {
 	top, right, bottom, left := opt.borderWidths[0], opt.borderWidths[1], opt.borderWidths[2], opt.borderWidths[3]
 	// closer as image width, h as image height
-	w := mat.Width()*opt.qrBlockWidth() + left + right
-	h := mat.Height()*opt.qrBlockWidth() + top + bottom
+	qrWidth, qrHeight := mat.Width()*opt.qrBlockWidth(), mat.Height()*opt.qrBlockWidth()
+	w, h := qrWidth+left+right, qrHeight+top+bottom
 	dc := gg.NewContext(w, h)
 
 	// draw background
@@ -142,16 +142,15 @@ func draw(mat qrcode.Matrix, opt *outputImageOptions) image.Image {
 		// _ = imgkit.Save(halftoneImg, "mask.jpeg")
 	}
 
-	// Check if the logo image exists and fits within the QR code bounds.
-	// If so, mark it as valid and store its dimensions for safe zone calculation.
+	// Keep the logo and its safe zone in QR coordinates, before adding borders.
+	logo := opt.logoImage()
+	var logoRect image.Rectangle
 	var logoValid bool
-	var logoWidth, logoHeight int
-	if opt.logoImage() != nil {
-		bound := opt.logo.Bounds()
-		upperLeft, lowerRight := bound.Min, bound.Max
-		logoWidth, logoHeight = lowerRight.X-upperLeft.X, lowerRight.Y-upperLeft.Y
-
-		logoValid = validLogoImage(w, h, logoWidth, logoHeight, opt.logoSizeMultiplier)
+	if logo != nil {
+		size := logo.Bounds().Size()
+		pos := image.Pt((qrWidth-size.X)/2, (qrHeight-size.Y)/2)
+		logoRect = image.Rectangle{Min: pos, Max: pos.Add(size)}
+		logoValid = validLogoImage(w, h, size.X, size.Y, opt.logoSizeMultiplier)
 	}
 
 	// bitMap stores which blocks are set (true = active block)
@@ -159,7 +158,7 @@ func draw(mat qrcode.Matrix, opt *outputImageOptions) image.Image {
 	// If the logo safe zone is enabled, clear the corresponding area in bitMap
 	if logoValid && opt.logoSafeZone {
 		mat.Iterate(qrcode.IterDirection_ROW, func(x int, y int, v qrcode.QRValue) {
-			if blockOverlapsLogo(x, y, opt.qrBlockWidth(), left, top, w, h, logoWidth, logoHeight) {
+			if blockOverlapsLogo(x, y, opt.qrBlockWidth(), logoRect) {
 				bitMap[y][x] = false
 			}
 		})
@@ -170,7 +169,7 @@ func draw(mat qrcode.Matrix, opt *outputImageOptions) image.Image {
 		// Skip drawing this block if it overlaps with the logo area.
 		// This preserves logo visibility by preventing block rendering underneath it.
 		if logoValid && opt.logoSafeZone &&
-			blockOverlapsLogo(x, y, opt.qrBlockWidth(), left, top, w, h, logoWidth, logoHeight) {
+			blockOverlapsLogo(x, y, opt.qrBlockWidth(), logoRect) {
 			if v.IsSet() {
 				return
 			}
@@ -222,22 +221,20 @@ func draw(mat qrcode.Matrix, opt *outputImageOptions) image.Image {
 		dc.DrawImage(img, 0, 0)
 	}
 
-	if opt.logoImage() == nil {
-		goto done
+	if logo == nil {
+		return dc.Image()
 	}
 
 	// Log a warning and skip drawing the logo if it exceeds the allowed size ratio.
 	if !logoValid {
 		log.Printf("w=%d, h=%d, logoW=%d, logoH=%d, logo is over than 1/%d of QRCode \n",
-			w, h, logoWidth, logoHeight, opt.logoSizeMultiplier)
-		goto done
+			w, h, logoRect.Dx(), logoRect.Dy(), opt.logoSizeMultiplier)
+		return dc.Image()
 	}
 
-	// DONE(@yeqown): calculate the xOffset and yOffset which point(xOffset, yOffset)
-	// should icon upper-left to start
-	dc.DrawImage(opt.logoImage(), (w-logoWidth)/2, (h-logoHeight)/2)
-
-done:
+	// gg translates the source bounds, which need not start at (0, 0).
+	offset := logoRect.Min.Add(image.Pt(left, top)).Sub(logo.Bounds().Min)
+	dc.DrawImage(logo, offset.X, offset.Y)
 	return dc.Image()
 }
 
@@ -309,19 +306,9 @@ func validLogoImage(qrWidth, qrHeight, logoWidth, logoHeight, logoSizeMultiplier
 	return qrWidth >= logoSizeMultiplier*logoWidth && qrHeight >= logoSizeMultiplier*logoHeight
 }
 
-func blockOverlapsLogo(x, y, blockSize, left, top, w, h, logoWidth, logoHeight int) bool {
-	blockLeft := x*blockSize + left
-	blockTop := y*blockSize + top
-	blockRight := blockLeft + blockSize
-	blockBottom := blockTop + blockSize
-
-	logoLeft := (w - logoWidth) / 2
-	logoTop := (h - logoHeight) / 2
-	logoRight := logoLeft + logoWidth
-	logoBottom := logoTop + logoHeight
-
-	return blockRight > logoLeft && blockLeft < logoRight &&
-		blockBottom > logoTop && blockTop < logoBottom
+func blockOverlapsLogo(x, y, blockSize int, logo image.Rectangle) bool {
+	block := image.Rect(x*blockSize, y*blockSize, (x+1)*blockSize, (y+1)*blockSize)
+	return block.Overlaps(logo)
 }
 
 // Attribute contains basic information of generated image.

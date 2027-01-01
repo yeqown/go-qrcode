@@ -1,7 +1,10 @@
 package standard
 
 import (
+	"bytes"
 	"image"
+	"image/color"
+	"image/png"
 	"io"
 	"testing"
 
@@ -48,9 +51,9 @@ func Test_LogoSafeZone_Neighbours(t *testing.T) {
 		WithLogoImage(logo), WithLogoSafeZone())
 	require.NoError(t, qrc.Save(w))
 
+	start := (image.Pt(size*block, size*block).Sub(logo.Bounds().Size())).Div(2)
 	underLogo := func(p image.Point) bool {
-		return blockOverlapsLogo(p.X, p.Y, block, 0, 0, size*block, size*block,
-			logo.Bounds().Dx(), logo.Bounds().Dy())
+		return blockOverlapsLogo(p.X, p.Y, block, logo.Bounds().Add(start))
 	}
 
 	for p, n := range shape.got {
@@ -64,6 +67,42 @@ func Test_LogoSafeZone_Neighbours(t *testing.T) {
 			// A dark neighbour outside the logo must still be reported.
 			if shape.dark[q] && !underLogo(q) && n&flag == 0 {
 				t.Fatalf("block %v misses its dark neighbour %v", p, q)
+			}
+		}
+	}
+}
+
+func TestLogoPlacement(t *testing.T) {
+	const block = 10
+	qr, err := qrcode.New("Go!")
+	require.NoError(t, err)
+	size := qr.Dimension() * block
+	red := color.RGBA{R: 255, A: 255}
+
+	// Leave most of the logo transparent so a misplaced safe zone is visible.
+	render := func(origin image.Point, top, right, bottom, left int) image.Image {
+		t.Helper()
+		logo := image.NewRGBA(image.Rect(0, 0, 30, 20).Add(origin))
+		logo.Set(origin.X, origin.Y, red)
+		var buf bytes.Buffer
+		w := NewWithWriter(nopWriteCloser{&buf}, WithBuiltinImageEncoder(PNG_FORMAT),
+			WithQRWidth(block), WithBorderWidth(top, right, bottom, left),
+			WithLogoImage(logo), WithLogoSafeZone())
+		require.NoError(t, qr.Save(w))
+		img, err := png.Decode(&buf)
+		require.NoError(t, err)
+		return img
+	}
+
+	want := render(image.Point{}, 0, 0, 0, 0)
+	require.Equal(t, red, want.At((size-30)/2, (size-20)/2))
+	for _, origin := range []image.Point{{}, {64, 32}} {
+		got := render(origin, 10, 20, 50, 80)
+		for y := 0; y < size; y++ {
+			for x := 0; x < size; x++ {
+				if got.At(x+80, y+10) != want.At(x, y) {
+					t.Fatalf("logo origin %v: QR pixel (%d, %d) changed after padding", origin, x, y)
+				}
 			}
 		}
 	}
